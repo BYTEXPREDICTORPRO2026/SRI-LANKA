@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crash Signal Generator PRO (UI Demo)</title>
+
+<style>
+body {
+    margin: 0;
+    background: black;
+    color: red;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    overflow-x: hidden;
+}
+
+canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -2;
+}
+
+/* Glitch overlay */
+#glitchOverlay {
+    position: fixed;
+    top:0; left:0;
+    width:100%; height:100%;
+    pointer-events:none;
+    z-index:9999;
+    background: repeating-linear-gradient(
+        0deg,
+        rgba(255,0,0,0.05),
+        rgba(255,0,0,0.05) 1px,
+        rgba(0,0,0,0) 2px,
+        rgba(0,0,0,0) 4px
+    );
+    opacity: 0;
+}
+@keyframes glitchFlash {
+    0% { opacity: 0; transform: translate(0,0); }
+    20% { opacity: 0.6; transform: translate(-5px,2px); }
+    40% { opacity: 0.2; transform: translate(5px,-2px); }
+    60% { opacity: 0.7; transform: translate(-3px,1px); }
+    80% { opacity: 0.3; transform: translate(3px,-1px); }
+    100% { opacity: 0; transform: translate(0,0); }
+}
+.glitch { animation: glitchFlash 0.3s steps(2) 1; }
+
+/* Container */
+.container { padding: 20px; position: relative; z-index: 2; }
+
+h1 { text-shadow: 0 0 20px red, 0 0 40px red; }
+
+.box {
+    background: linear-gradient(145deg, #050000, #150000);
+    border: 2px solid red;
+    border-radius: 15px;
+    padding: 20px;
+    max-width: 420px;
+    margin: auto;
+    box-shadow: 0 0 30px red;
+    transform: perspective(800px) rotateX(5deg);
+}
+
+select, input, button {
+    width: 90%;
+    padding: 12px;
+    margin: 10px;
+    background: black;
+    color: red;
+    border: 1px solid red;
+    border-radius: 5px;
+    font-size: 16px;
+    box-shadow: inset 0 0 10px #400000;
+}
+
+button {
+    cursor: pointer;
+    font-weight: bold;
+    box-shadow: 0 0 20px red;
+}
+button:hover { background: red; color: black; }
+
+/* Terminal */
+#terminal {
+    background: black;
+    color: #00ff00;
+    font-family: "Courier New", monospace;
+    text-align: left;
+    padding: 10px;
+    height: 160px;
+    overflow-y: auto;
+    border: 2px solid #00ff00;
+    box-shadow: 0 0 20px #00ff00;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+/* Country box */
+#countryBox {
+    height: 40px;
+    border: 1px solid red;
+    margin: 10px;
+    padding: 10px;
+    font-size: 22px;
+    text-shadow: 0 0 10px red;
+}
+
+/* Progress */
+#progress {
+    width: 90%;
+    height: 70px;
+    border: 2px solid red;
+    margin: 20px auto;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 30px red;
+    background: #100000;
+}
+#bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, darkred, red, #ff4040);
+    font-size: 32px;
+    line-height: 70px;
+    color: black;
+    font-weight: bold;
+    text-shadow: 0 0 10px black;
+    box-shadow: inset 0 0 20px black, 0 0 30px red;
+    animation: neonPulse 1s infinite;
+}
+@keyframes neonPulse {
+    0% { box-shadow: 0 0 10px red; }
+    50% { box-shadow: 0 0 40px red; }
+    100% { box-shadow: 0 0 10px red; }
+}
+@keyframes shake {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    50% { transform: translateX(5px); }
+    75% { transform: translateX(-5px); }
+    100% { transform: translateX(0); }
+}
+.shake { animation: shake 0.2s infinite; }
+
+iframe {
+    width: 100%;
+    height: 320px;
+    border: 2px solid red;
+    margin-top: 20px;
+    box-shadow: 0 0 20px red;
+}
+
+/* 🔔 Notification */
+#notify {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: black;
+    color: white;
+    border: 2px solid red;
+    box-shadow: 0 0 20px red;
+    padding: 12px;
+    border-radius: 10px;
+    z-index: 10000;
+    width: 90%;
+    max-width: 420px;
+    display: none;
+}
+#notify p {
+    margin: 5px;
+    color: #00ff00;
+    text-shadow: 0 0 5px #00ff00;
+}
+#notify button {
+    width: auto;
+    padding: 8px 12px;
+    margin: 5px;
+    font-size: 14px;
+}
+#closeNotify {
+    background: darkred;
+    color: white;
+}
+#waBtn {
+    background: #00ff00;
+    color: black;
+    font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div id="glitchOverlay"></div>
+
+<!-- 🔔 Notification Box -->
+<div id="notify">
+    <p>ඔබගේ PLAYER ID සදහා මුදල් ඩිපොසිට් කරගැනීමට BYTECX අධිපති සම්බන්ද කරගන්න</p>
+    <button id="waBtn" onclick="openWA()">WhatsApp Contact</button>
+    <button id="closeNotify" onclick="closeNotify()">✖ Close</button>
+</div>
+
+<div class="container">
+
+<h1>CRASH SIGNAL GENERATOR PRO</h1>
+
+<div class="box">
+
+<select>
+    <option>SELECT BETTING NAME</option>
+    <option>1XBET</option>
+    <option>MELBET</option>
+    <option>888STRZ</option>
+    <option>PARIPULS</option>
+    <option>XPARIBET</option>
+</select>
+
+<input type="text" placeholder="ENTER PLAYER ID">
+<input type="text" placeholder="ENTER PHONE NUMBER">
+
+<button onclick="startProcess()">CRASH SIGNAL GENERATED</button>
+
+<div id="countryBox">WAITING...</div>
+
+<div id="progress">
+    <div id="bar">0%</div>
+</div>
+
+<div id="terminal"></div>
+
+</div>
+
+<iframe id="frame"></iframe>
+
+</div>
+
+<!-- Sounds -->
+<audio id="clickSound" src="https://www.soundjay.com/buttons/sounds/button-09.mp3"></audio>
+<audio id="loadingSound" src="https://www.soundjay.com/mechanical/sounds/mechanical-clonk-1.mp3"></audio>
+<audio id="doneSound" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<script>
+// MATRIX
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*";
+const fontSize = 16;
+const columns = canvas.width / fontSize;
+const drops = [];
+for (let x = 0; x < columns; x++) drops[x] = 1;
+
+function drawMatrix() {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#00ff00";
+    ctx.font = fontSize + "px monospace";
+    for (let i = 0; i < drops.length; i++) {
+        const text = letters.charAt(Math.floor(Math.random() * letters.length));
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+    }
+}
+setInterval(drawMatrix, 33);
+
+// GLITCH
+const glitch = document.getElementById("glitchOverlay");
+setInterval(() => {
+    glitch.classList.add("glitch");
+    setTimeout(()=>glitch.classList.remove("glitch"), 300);
+}, 5000);
+
+// 🔔 Notification system (every 2 minutes)
+function showNotify() {
+    document.getElementById("notify").style.display = "block";
+}
+function closeNotify() {
+    document.getElementById("notify").style.display = "none";
+}
+function openWA() {
+    window.open("https://wa.me/94701427603", "_blank");
+}
+setInterval(showNotify, 120000); // 2 minutes = 120000ms
+
+// APP LOGIC
+const countries = ["USA","UK","INDIA","PAKISTAN","JAPAN","CHINA","GERMANY","FRANCE","BRAZIL","CANADA","RUSSIA","UAE","QATAR","THAILAND","SINGAPORE","INDONESIA","PHILIPPINES","VIETNAM","MYANMAR","SRI LANKA"];
+
+const terminalLines = [
+"> Initializing secure connection...",
+"> Bypassing firewall...",
+"> Scanning betting servers...",
+"> Decrypting crash algorithm...",
+"> Syncing data packets...",
+"> Building prediction model...",
+"> Verifying signal accuracy...",
+"> Finalizing exploit..."
+];
+
+function startProcess() {
+
+document.getElementById("clickSound").play();
+
+let box = document.getElementById("countryBox");
+let bar = document.getElementById("bar");
+let frame = document.getElementById("frame");
+let terminal = document.getElementById("terminal");
+
+terminal.innerHTML = "";
+bar.style.width = "0%";
+bar.innerHTML = "0%";
+frame.src = "";
+
+let i = 0;
+let scroll = setInterval(() => {
+    box.innerHTML = countries[i % countries.length];
+    i++;
+    if (i > 40) {
+        clearInterval(scroll);
+        box.innerHTML = "<b style='color:lime'>SRI LANKA</b>";
+        startTerminal();
+        startLoading();
+    }
+}, 100);
+
+let t = 0;
+function startTerminal() {
+    let termInterval = setInterval(() => {
+        terminal.innerHTML += terminalLines[t] + "<br>";
+        terminal.scrollTop = terminal.scrollHeight;
+        t++;
+        if (t >= terminalLines.length) clearInterval(termInterval);
+    }, 400);
+}
+
+function startLoading() {
+let loadingSound = document.getElementById("loadingSound");
+loadingSound.loop = true;
+loadingSound.play();
+
+let percent = 0;
+document.getElementById("progress").classList.add("shake");
+
+let load = setInterval(() => {
+    percent++;
+    bar.style.width = percent + "%";
+    bar.innerHTML = percent + "%";
+
+    if (percent >= 100) {
+        clearInterval(load);
+        loadingSound.pause();
+        loadingSound.currentTime = 0;
+        document.getElementById("doneSound").play();
+        document.getElementById("progress").classList.remove("shake");
+
+        terminal.innerHTML += "<br>> DONE. SIGNAL GENERATED SUCCESSFULLY.<br>";
+        frame.src = "https://bytexpredictorpro2026.github.io/CRASH/";
+    }
+}, 60);
+}
+}
+</script>
+
+</body>
+</html>
